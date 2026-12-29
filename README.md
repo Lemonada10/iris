@@ -1,22 +1,94 @@
 <!-- AI contribution: 50% or more AI-generated -->
-# Iris
+# IRIS — Food & Goods Redistribution Platform
 
-Iris is a solidarity redistribution platform for sharing food and goods across communities, developed for **Concordia University's SOEN 490 capstone**.
+A bilingual solidarity redistribution application for B.A.D.R., a Montréal nonprofit. Iris connects eligible households, staff and partner stores so surplus goods can be listed, reserved and collected through structured, privacy-conscious workflows.
 
-## Documentation
-- [Project wiki](https://github.com/B-A-D-R-SL/iris/wiki)
-- [Project board](https://github.com/orgs/B-A-D-R-SL/projects/1)
-- [Release 1 Presentation](https://liveconcordia-my.sharepoint.com/:v:/g/personal/m_paolin_live_concordia_ca/IQD3H2lHGvRqS7I-Ug4CFrFKAXODFitz3TBBdYqp8ZbymUk?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=Fw8Swk)
+**Concordia University SOEN 490 Capstone · Django · React · TypeScript · PostgreSQL · Docker · Azure-compatible storage**
 
-## Project Overview
+[Original team repository](https://github.com/B-A-D-R-SL/iris) · [Project wiki](https://github.com/B-A-D-R-SL/iris/wiki) · [Project board](https://github.com/orgs/B-A-D-R-SL/projects/1) · [Architecture](docs/04-architecture/architecture.md) · [Portfolio case study](https://firas-portfolio-zhdz.vercel.app/projects/iris)
 
-- **Frontend:** React 19, TypeScript, Vite, Mantine UI, French/English support.
-- **Backend:** Django 6.1 (Python 3.13), REST API, authentication, background jobs.
-- **Local services:** PostgreSQL 17, Azurite (Azure Blob Storage emulator), Mailpit (email testing).
+## My contributions — Firas Al Haddad
 
-**Development runs with one command.** Docker Compose starts all six services, automatically applies database migrations, and creates a local administrator.
+My contributions to the team cover backend domain logic, transactional APIs, scheduled jobs, regression tests, synthetic data and user-facing workflows. The links below point to my merged pull requests in the original repository.
 
-The development environment uses **Docker Compose Watch** to synchronize frontend code changes automatically. Dependencies are installed during image builds and reused between runs, avoiding unnecessary installations and improving startup performance.
+| Contribution | Engineering detail | Evidence |
+| --- | --- | --- |
+| Pickup confirmation API | Implemented lookup and confirmation flows with store-scoped access, row locking, time-window validation after lock acquisition and exactly one successful database confirmation under concurrent requests. | [PR #684](https://github.com/B-A-D-R-SL/iris/pull/684) |
+| Scheduled household expiry | Implemented a nightly Procrastinate job with Montréal-local scheduling, daylight-saving handling, retry behavior and a conditional database transition that preserves concurrent renewals and historical reservations. | [PR #839](https://github.com/B-A-D-R-SL/iris/pull/839) |
+| QR pickup interface | Implemented the bilingual store confirmation screen with camera scanning, manual code fallback, review steps, failure states and frontend tests. | [PR #686](https://github.com/B-A-D-R-SL/iris/pull/686) |
+| Privacy regression testing | Added tests checking that sensitive notification context is rejected and that designated private fields are not rendered in bilingual templates. | [PR #802](https://github.com/B-A-D-R-SL/iris/pull/802) |
+| Repeatable development data | Implemented a deterministic fictional-data seed command, with rerun safeguards, reusable expiry rules and an import-boundary exception enforced by CI. | [PR #617](https://github.com/B-A-D-R-SL/iris/pull/617) · [PR #663](https://github.com/B-A-D-R-SL/iris/pull/663) |
+| Design and product workflows | Contributed wireframes, user flows and shared UI prototypes; collaborated with a teammate on color mockups. | [PR #597](https://github.com/B-A-D-R-SL/iris/pull/597) · [PR #668](https://github.com/B-A-D-R-SL/iris/pull/668) |
+
+**Development transparency:** several of these PRs declare 50% or more AI-generated content. The team tracks AI use, review and verification openly in [AI_USAGE.md](AI_USAGE.md) and the upstream [AI usage wiki](https://github.com/B-A-D-R-SL/iris/wiki/AI-Usage). These contributions describe work directed and reviewed by me, not claims of unaided authorship.
+
+## Product workflows
+
+- **Staff:** register households, assess eligibility, search files and manage approvals.
+- **Households:** browse available goods, reserve quantities and receive pickup information through an authorized account; staff also support counter-only households.
+- **Partner stores:** publish surplus listings and confirm collection using QR codes or manual codes.
+- **Administrators:** manage stores, categories, rules and system records.
+
+<details>
+<summary>Design preview — fictional-data Figma prototypes, not deployed screenshots</summary>
+
+| Household administration | Store pickup |
+| --- | --- |
+| ![Staff household search prototype](docs/03-design/mockups/Staff%20household.png) | ![Store pickup confirmation prototype](docs/03-design/mockups/Store%20-%20Confirm%20a%20pickup.png) |
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Staff, households and stores"] --> F["React / TypeScript"]
+    F -->|"REST API"| B["Django modular monolith"]
+    B --> D[("PostgreSQL 17")]
+    B -->|"Private file references"| S["Azure Blob / local Azurite"]
+    B -->|"Queue jobs"| D
+    D --> W["Procrastinate worker"]
+    W --> E["Email adapter / local Mailpit"]
+```
+
+The backend separates module-owned domain rules, services, public queries and data models. PostgreSQL provides durable application data and the background-job queue. Local development runs with PostgreSQL, Azurite and Mailpit; cloud integration is designed for Azure but local simulation is not evidence of a deployed Azure service.
+
+| Engineering concern | Approach |
+| --- | --- |
+| Concurrent reservations and pickups | Transactions, conditional stock changes and row-level locks; reject late, unauthorized or duplicate confirmations. |
+| Expiry and eligibility | Backend-enforced rules, scheduled expiry with retries and independent reservation guards that do not rely on the scheduler being up. |
+| Privacy and access | Role and ownership checks, private blob references, limited pickup data, privacy-conscious logging and template regression tests. |
+| Maintainability | Modular boundaries enforced by import-linter; generated OpenAPI types; deterministic seed data and CI. |
+| Deployment | Non-root container images, migration and health checks, production configuration guards, release-image smoke testing. |
+
+Read more: [architecture design](docs/04-architecture/architecture.md) · [database schema](docs/03-design/database-schema.md) · [reservations module](backend/modules/reservations/README.md) · [households module](backend/modules/households/README.md).
+
+## Current status
+
+**Capstone in active development; Release 1 was delivered November 17, 2026.** The December 16 source snapshot includes later booking/history/cancellation and expiry work beyond that initial release. Staging deployment remains pending; the upstream [staging workflow](https://github.com/B-A-D-R-SL/iris/actions/runs/49722401314) was skipped, and the application is not presented as a live production service. Development demonstrations use fictional data.
+
+At the source revision in this fork, the upstream [December 16 CI run](https://github.com/B-A-D-R-SL/iris/actions/runs/49720630785) succeeded, including backend, frontend, container and release-image checks. My [expiry PR #839](https://github.com/B-A-D-R-SL/iris/pull/839) reports 66 focused regression cases, 4,664 backend tests passed (95.82% coverage; some platform-specific tests excluded) and 1,353 frontend tests passed. These are historical PR test results, not a new test run.
+
+The [December 28 dependency audit](https://github.com/B-A-D-R-SL/iris/actions/runs/52379326236) subsequently reported dependency vulnerabilities; that finding remains unresolved at this snapshot. Security tooling and successful earlier CI do not constitute a production security certification.
+
+## Technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Backend | Python 3.13, Django 6.1, Django REST Framework, django-allauth |
+| Frontend | React 19, TypeScript, Vite, Mantine, pnpm |
+| Data and jobs | PostgreSQL 17, Django ORM, Procrastinate |
+| Integrations | Azure Blob-compatible storage, email adapters, Azurite, Mailpit |
+| Testing | pytest, Vitest, Ruff, mypy, import-linter, ESLint, Prettier |
+| Delivery and security | Docker Compose, GitHub Actions, SonarQube Cloud, Gitleaks, OWASP ZAP |
+
+## Selected test evidence
+
+- [Pickup API tests](backend/modules/reservations/tests/test_pickup_api.py) and [service tests](backend/modules/reservations/tests/test_pickup_service.py) — role, store and concurrent confirmation behavior.
+- [Nightly expiry tests](backend/modules/households/tests/test_nightly_expiry.py) and [reservation expiry tests](backend/modules/reservations/tests/test_household_expiry_api.py) — conditional transitions, timing, retries and access boundaries.
+- [Email privacy tests](backend/modules/notifications/tests/test_email_privacy.py) — sensitive template context.
+- [Seed tests](backend/tests/test_seed.py) — repeatable fictional data.
+- [Pickup screen tests](frontend/src/areas/store/pages/Confirm.test.tsx) — scan/manual-code user workflow.
 
 ## Getting Started (Windows/macOS/Linux)
 
@@ -29,7 +101,7 @@ Ensure Docker is running and Docker Compose supports Watch (v2.22+).
 ### 2. Clone the Repository
 
 ```bash
-git clone https://github.com/B-A-D-R-SL/iris.git
+git clone https://github.com/Lemonada10/iris.git
 cd iris
 ```
 
@@ -70,7 +142,17 @@ Rebuild when dependencies, Dockerfiles, or other image requirements change.
 
 These credentials are for **local development only** and must never be used in production.
 
-### 5. Stop the Application
+### 5. Load the fictional demo dataset (optional)
+
+After the backend is running:
+
+```bash
+docker compose exec backend python manage.py seed
+```
+
+This fills the local database with reproducible fictional households, stores, listings and reservations. See [seed data](docs/04-data/seed-data.md) for the demonstration accounts and scenario details. Use the seed only against disposable development data.
+
+### 6. Stop the Application
 
 Press `Ctrl+C` in the terminal running Docker Compose.
 
@@ -81,6 +163,10 @@ docker compose down
 ```
 
 **Important:** Avoid `docker compose down -v` unless you intentionally want to delete persistent development data.
+
+
+<details>
+<summary>Full development, configuration, CI and historical release documentation</summary>
 
 ## Configuration
 
@@ -101,8 +187,7 @@ available. The backend `Dockerfile` also has a smaller `runtime` target (default
 that one: the [`deploy-staging.yml`](.github/workflows/deploy-staging.yml) workflow and the
 CI release-image smoke test ([`release-image.yml`](.github/workflows/release-image.yml))
 build the root [`Dockerfile`](Dockerfile), whose `release` stage bundles the built frontend
-and the backend with staging settings. Staging has not been deployed yet (see
-[Current Development Status](#current-development-status)).
+and the backend with staging settings. Staging has not been deployed yet (see [Current status](#current-status)).
 
 | Service | Internal Port | Host Port |
 | --- | --- | --- |
@@ -246,7 +331,7 @@ uvx pip-audit==2.10.1 --strict --disable-pip --require-hashes --requirement /tmp
 
 - **release-image** ([`release-image.yml`](.github/workflows/release-image.yml)): builds the root `Dockerfile` as a non-root image, then boots it against PostgreSQL 17 (migrate, seed, `/api/ready/`).
 - **sonar**: the SonarQube Cloud quality gate (see below).
-- **Deploy staging** ([`deploy-staging.yml`](.github/workflows/deploy-staging.yml)): runs after CI succeeds on `main`, but only when the repository variable `STAGING_DEPLOY_ENABLED` is `true`. It is not set, so every run has been skipped; see Current Development Status.
+- **Deploy staging** ([`deploy-staging.yml`](.github/workflows/deploy-staging.yml)): runs after CI succeeds on `main`, but only when the repository variable `STAGING_DEPLOY_ENABLED` is `true`. It is not set, so every run has been skipped; see [Current status](#current-status).
 
 The ZAP gate also fails missing or malformed reports and reports with no scanned
 sites; a valid scanned site with zero alerts passes. The production check and
@@ -325,7 +410,8 @@ For manual execution, configure `backend/.env` with a valid `DJANGO_SECRET_KEY` 
 - The frontend uses `src/shared/logger.ts` for structured application events.
 - django-allauth's headless routes are mounted once at `/api/auth/`, with allauth's own versioned paths under that prefix. The old `/_allauth/` prefix is not supported; see `docs/guides/auth-routing.md`. The final API contract remains a SET-15 decision.
 
-## Current Development Status
+
+## Release 1 historical baseline (November 17, 2026)
 
 **Release 1 (November 17, 2026) is delivered.** It covers 20 user stories from Iterations 2, 3 and 4, all closed with their code on `main`. The wiki has the per-iteration summaries ([Iteration 4 Summary](https://github.com/B-A-D-R-SL/iris/wiki/Iteration-4-%E2%80%93-Summary)) and the Contributions page.
 
@@ -338,7 +424,7 @@ Tests and coverage on `main` at commit `c13fc04` (CI run 43783513530, green):
 
 There are no end-to-end or load tests yet, apart from the search load test.
 
-Known limits of Release 1:
+Known limits as of Release 1 (historical; subsequent work is summarized above):
 
 - **Staging was never deployed.** The `deploy-staging` workflow is skipped because `STAGING_DEPLOY_ENABLED` is unset: the Azure subscription is not yet activated. What has been exercised instead is the release image booting in CI and the local Docker Compose environment. See the wiki Deployment Plan and [Azure staging notes](docs/guides/azure-staging.md).
 - **Household accounts come from walk-in approval.** Household browsing (US-36) and reserving (US-41) are implemented and tested at API level. Accepting the set-password email that walk-in approval sends links the new account to the household; staff can also link an existing account after an ID check, or resend the email (US-93). The seed creates no household accounts, so approve a walk-in file with an email and open its link in Mailpit to try browsing. There is no "my reservations" view and no cancel yet.
@@ -346,3 +432,10 @@ Known limits of Release 1:
 - Only fictional data is used until the pilot with real households, tentatively in Release 3. Release 2 is tentatively planned as a private Azure deployment with fictional data (see the [Release 2 plan](https://github.com/B-A-D-R-SL/iris/wiki/Release-2-%E2%80%93-Plan)).
 
 **Azurite:** Compose starts Azurite with `--skipApiVersionCheck`, so the current Azure SDK in `backend/uv.lock` can store and read blobs even when it uses a newer storage API version than Azurite 3.35 knows (checked for T-03.18.2: private container, upload, download and delete).
+
+
+</details>
+
+## Team attribution
+
+This repository is my portfolio fork of the [B.A.D.R. student team's original IRIS repository](https://github.com/B-A-D-R-SL/iris). The application is a collaborative capstone; my individual contributions are linked above. Full project governance, team contribution records, design artifacts and the development process remain in the [upstream wiki](https://github.com/B-A-D-R-SL/iris/wiki).
